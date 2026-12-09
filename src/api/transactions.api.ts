@@ -97,10 +97,15 @@ export async function getTransaction(
 export async function createTransaction(
   userId: number,
   dto: CreateTransactionRecordDto,
+  idempotencyKey?: string,
 ): Promise<TransactionRecordResponse> {
   const { data } = await apiClient.post<
     TransactionRecordResponse | TransactionRecordResponse[]
-  >(`/users/${userId}/transactions`, dto);
+  >(
+    `/users/${userId}/transactions`,
+    dto,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
+  );
   return normalizeTransaction(Array.isArray(data) ? data[0] : data);
 }
 

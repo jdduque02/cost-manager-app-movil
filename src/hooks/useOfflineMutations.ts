@@ -87,9 +87,10 @@ export function useOfflineMutations() {
       dto: CreateTransactionRecordDto,
     ): Promise<TransactionRecordResponse> => {
       const userId = requireUserId(sessionUserId);
+      const localId = localRepo.generateLocalId();
       if (isOnline) {
         try {
-          const result = await transactionsApi.createTransaction(userId, dto);
+          const result = await transactionsApi.createTransaction(userId, dto, localId);
           // Guardar en local también para caché
           await localRepo.saveTransactions([result]);
           queryClient.invalidateQueries({ queryKey: ["transactions", userId] });
@@ -99,8 +100,10 @@ export function useOfflineMutations() {
           rethrowUnlessQueueable(err);
         }
       }
-      // Modo offline: guardar localmente y encolar
-      const result = await localRepo.createLocalTransaction(userId, dto);
+      // Modo offline (o el intento online falló de forma encolable): guardar
+      // localmente y encolar con el MISMO localId que ya se mandó como
+      // Idempotency-Key, para que un reintento del server detecte el duplicado.
+      const result = await localRepo.createLocalTransaction(userId, dto, localId);
       await refreshPendingCount();
       queryClient.invalidateQueries({ queryKey: ["transactions", userId] });
       return result;
@@ -111,9 +114,10 @@ export function useOfflineMutations() {
   const createBankAccount = useCallback(
     async (dto: CreateBankAccountDto): Promise<BankAccountResponse> => {
       const userId = requireUserId(sessionUserId);
+      const localId = localRepo.generateLocalId();
       if (isOnline) {
         try {
-          const result = await bankingApi.createBankAccount(userId, dto);
+          const result = await bankingApi.createBankAccount(userId, dto, localId);
           await localRepo.saveBankAccounts([result]);
           queryClient.invalidateQueries({
             queryKey: ["bank-accounts", userId],
@@ -123,7 +127,7 @@ export function useOfflineMutations() {
           rethrowUnlessQueueable(err);
         }
       }
-      const result = await localRepo.createLocalBankAccount(userId, dto);
+      const result = await localRepo.createLocalBankAccount(userId, dto, localId);
       await refreshPendingCount();
       queryClient.invalidateQueries({ queryKey: ["bank-accounts", userId] });
       return result;
@@ -136,9 +140,10 @@ export function useOfflineMutations() {
       dto: CreateFinancialObjectiveDto,
     ): Promise<FinancialObjectiveResponse> => {
       const userId = requireUserId(sessionUserId);
+      const localId = localRepo.generateLocalId();
       if (isOnline) {
         try {
-          const result = await objectivesApi.createObjective(userId, dto);
+          const result = await objectivesApi.createObjective(userId, dto, localId);
           await localRepo.saveObjectives([result]);
           queryClient.invalidateQueries({ queryKey: ["objectives", userId] });
           return result;
@@ -146,7 +151,7 @@ export function useOfflineMutations() {
           rethrowUnlessQueueable(err);
         }
       }
-      const result = await localRepo.createLocalObjective(userId, dto);
+      const result = await localRepo.createLocalObjective(userId, dto, localId);
       await refreshPendingCount();
       queryClient.invalidateQueries({ queryKey: ["objectives", userId] });
       return result;
@@ -157,9 +162,10 @@ export function useOfflineMutations() {
   const createCompany = useCallback(
     async (dto: CreateEmpresaDto): Promise<EmpresaResponse> => {
       const userId = requireUserId(sessionUserId);
+      const localId = localRepo.generateLocalId();
       if (isOnline) {
         try {
-          const result = await empresasApi.createEmpresa(userId, dto);
+          const result = await empresasApi.createEmpresa(userId, dto, localId);
           await localRepo.saveCompanies([result]);
           queryClient.invalidateQueries({ queryKey: ["companies", userId] });
           return result;
@@ -167,7 +173,7 @@ export function useOfflineMutations() {
           rethrowUnlessQueueable(err);
         }
       }
-      const result = await localRepo.createLocalCompany(userId, dto);
+      const result = await localRepo.createLocalCompany(userId, dto, localId);
       await refreshPendingCount();
       queryClient.invalidateQueries({ queryKey: ["companies", userId] });
       return result;

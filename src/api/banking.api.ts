@@ -80,10 +80,15 @@ export async function getBankAccount(
 export async function createBankAccount(
   userId: number,
   dto: CreateBankAccountDto,
+  idempotencyKey?: string,
 ): Promise<BankAccountResponse> {
   const { data } = await apiClient.post<
     BankAccountResponse | BankAccountResponse[]
-  >(`/users/${userId}/bank-accounts`, dto);
+  >(
+    `/users/${userId}/bank-accounts`,
+    dto,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
+  );
   return one(data);
 }
 

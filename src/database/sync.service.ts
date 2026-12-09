@@ -39,7 +39,7 @@ const handlers: Record<string, Record<string, SyncHandler>> = {
         localId: string;
       };
       const { userId, localId: _localId, ...dto } = payload;
-      const result = await transactionsApi.createTransaction(userId, dto);
+      const result = await transactionsApi.createTransaction(userId, dto, op.localId);
       return { id: result.id };
     },
     UPDATE: async (op) => {
@@ -67,7 +67,7 @@ const handlers: Record<string, Record<string, SyncHandler>> = {
         localId: string;
       };
       const { userId, localId: _localId, ...dto } = payload;
-      const result = await bankingApi.createBankAccount(userId, dto);
+      const result = await bankingApi.createBankAccount(userId, dto, op.localId);
       return { id: result.id };
     },
     UPDATE: async (op) => {
@@ -95,7 +95,7 @@ const handlers: Record<string, Record<string, SyncHandler>> = {
         localId: string;
       };
       const { userId, localId: _localId, ...dto } = payload;
-      const result = await objectivesApi.createObjective(userId, dto);
+      const result = await objectivesApi.createObjective(userId, dto, op.localId);
       return { id: result.id };
     },
     UPDATE: async (op) => {
@@ -123,7 +123,7 @@ const handlers: Record<string, Record<string, SyncHandler>> = {
         localId: string;
       };
       const { userId, localId: _localId, ...dto } = payload;
-      const result = await empresasApi.createEmpresa(userId, dto);
+      const result = await empresasApi.createEmpresa(userId, dto, op.localId);
       return { id: result.id };
     },
     // Editar/borrar empresas desde móvil no está soportado todavía — si no

@@ -27,10 +27,12 @@ export async function getEmpresas(userId: number): Promise<EmpresaResponse[]> {
 export async function createEmpresa(
   userId: number,
   dto: CreateEmpresaDto,
+  idempotencyKey?: string,
 ): Promise<EmpresaResponse> {
   const { data } = await apiClient.post<EmpresaResponse | EmpresaResponse[]>(
     `/users/${userId}/empresas`,
     dto,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
   );
   const empresa = one(data);
   await localRepo.saveCompanies([empresa]).catch(() => {});

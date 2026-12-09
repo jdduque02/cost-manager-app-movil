@@ -214,7 +214,7 @@ export async function clearLocalCategories(): Promise<void> {
  * tiene instalado — llamarlo tronaba con "Property 'crypto' doesn't exist"
  * en cualquier creación offline (transacciones, cuentas, objetivos).
  */
-function generateLocalId(): string {
+export function generateLocalId(): string {
   const rand = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0");
   return `local_${Date.now().toString(16)}${rand()}${rand()}`;
 }
@@ -578,9 +578,10 @@ export async function getLocalBankAccounts(
 export async function createLocalBankAccount(
   userId: number,
   dto: CreateBankAccountDto,
+  presetLocalId?: string,
 ): Promise<BankAccountResponse> {
   const db = await getDatabase();
-  const localId = generateLocalId();
+  const localId = presetLocalId ?? generateLocalId();
   const timestamp = now();
   let rowId = 0;
   // INSERT + enqueue en una sola transacción: si algo falla a mitad,
@@ -854,9 +855,10 @@ export async function getLocalRecurringTransactions(
 export async function createLocalTransaction(
   userId: number,
   dto: CreateTransactionRecordDto,
+  presetLocalId?: string,
 ): Promise<TransactionRecordResponse> {
   const db = await getDatabase();
-  const localId = generateLocalId();
+  const localId = presetLocalId ?? generateLocalId();
   const timestamp = now();
   let rowId = 0;
   await db.withTransactionAsync(async () => {
@@ -1101,9 +1103,10 @@ export async function getLocalObjectives(
 export async function createLocalObjective(
   userId: number,
   dto: CreateFinancialObjectiveDto,
+  presetLocalId?: string,
 ): Promise<FinancialObjectiveResponse> {
   const db = await getDatabase();
-  const localId = generateLocalId();
+  const localId = presetLocalId ?? generateLocalId();
   const timestamp = now();
   let rowId = 0;
   await db.withTransactionAsync(async () => {
@@ -1270,9 +1273,10 @@ export async function getLocalCompanies(userId: number): Promise<EmpresaResponse
 export async function createLocalCompany(
   userId: number,
   dto: CreateEmpresaDto,
+  presetLocalId?: string,
 ): Promise<EmpresaResponse> {
   const db = await getDatabase();
-  const localId = generateLocalId();
+  const localId = presetLocalId ?? generateLocalId();
   const timestamp = now();
   let rowId = 0;
   await db.withTransactionAsync(async () => {

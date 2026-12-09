@@ -48,10 +48,15 @@ export async function getObjective(
 export async function createObjective(
   userId: number,
   dto: CreateFinancialObjectiveDto,
+  idempotencyKey?: string,
 ): Promise<FinancialObjectiveResponse> {
   const { data } = await apiClient.post<
     FinancialObjectiveResponse | FinancialObjectiveResponse[]
-  >(`/users/${userId}/financial-objectives`, dto);
+  >(
+    `/users/${userId}/financial-objectives`,
+    dto,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
+  );
   return normalizeObjective(one(data));
 }
 

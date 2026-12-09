@@ -112,7 +112,107 @@ describe("syncPendingOperations", () => {
     expect(mockCreateTransaction).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ account_id: 500 }),
+      "local_tx",
     );
+  });
+
+  it("manda el mismo localId como clave de idempotencia en cada reintento de una operación", async () => {
+    const op = {
+      id: 2,
+      entity: "bank_accounts",
+      operation: "CREATE",
+      localId: "local_retry",
+      retryCount: 0,
+      payload: { userId: 1, localId: "local_retry", bank_name: "Banco" },
+    };
+    mockGetPending.mockResolvedValueOnce([{ ...op }]);
+    mockCreateBankAccount.mockRejectedValueOnce(new Error("API error"));
+
+    const first = await syncPendingOperations();
+    expect(first.failed).toBe(1);
+
+    mockGetPending.mockResolvedValueOnce([{ ...op, retryCount: 1 }]);
+    mockCreateBankAccount.mockResolvedValueOnce({ id: 600 });
+
+    const second = await syncPendingOperations();
+    expect(second.synced).toBe(1);
+
+    expect(mockCreateBankAccount).toHaveBeenCalledTimes(2);
+    expect(mockCreateBankAccount.mock.calls[0][2]).toBe("local_retry");
+    expect(mockCreateBankAccount.mock.calls[1][2]).toBe("local_retry");
+  });
+
+  it("una respuesta de 'ya procesado' (replay de idempotencia) se trata como creación exitosa normal", async () => {
+    // El backend detectó el header Idempotency-Key y devolvió el recurso ya
+    // creado en un intento anterior; para sync.service es el mismo camino de
+    // éxito de siempre (RF-12), no hay rama de código distinta que probar.
+    mockGetPending.mockResolvedValueOnce([
+      {
+        id: 4,
+        entity: "financial_objectives",
+        operation: "CREATE",
+        localId: "local_replay",
+        retryCount: 0,
+        payload: {
+          userId: 1,
+          localId: "local_replay",
+          name: "Vacaciones",
+          target_amount: 5000,
+          current_amount: 0,
+        },
+      },
+    ]);
+    mockCreateObjective.mockResolvedValueOnce({
+      id: 20,
+      name: "Vacaciones",
+      target_amount: 5000,
+      current_amount: 0,
+      created_at: "2024-01-01T00:00:00Z",
+    });
+
+    const result = await syncPendingOperations();
+
+    expect(result.synced).toBe(1);
+    expect(mockMarkSynced).toHaveBeenCalledWith(
+      "financial_objectives",
+      "local_replay",
+      20,
+    );
+    expect(mockDelete).toHaveBeenCalledWith(4);
+  });
+
+  it("UPDATE y DELETE no mandan el localId como idempotencia (solo CREATE)", async () => {
+    mockGetPending.mockResolvedValueOnce([
+      {
+        id: 9,
+        entity: "transactions",
+        operation: "UPDATE",
+        localId: "40",
+        retryCount: 0,
+        payload: { userId: 1, id: 40, amount: 3 },
+      },
+    ]);
+    (transactionsApi.updateTransaction as jest.Mock).mockResolvedValueOnce({ id: 40 });
+
+    await syncPendingOperations();
+
+    expect(transactionsApi.updateTransaction).toHaveBeenCalledWith(1, 40, { amount: 3 });
+
+    mockGetPending.mockResolvedValueOnce([
+      {
+        id: 10,
+        entity: "bank_accounts",
+        operation: "DELETE",
+        localId: "41",
+        retryCount: 0,
+        payload: { userId: 1, id: 41 },
+      },
+    ]);
+    (bankingApi.deleteBankAccount as jest.Mock).mockResolvedValueOnce(undefined);
+
+    await syncPendingOperations();
+
+    expect(bankingApi.deleteBankAccount).toHaveBeenCalledWith(1, 41);
   });
 
   it("omite entidades que no están en la whitelist y las elimina", async () => {

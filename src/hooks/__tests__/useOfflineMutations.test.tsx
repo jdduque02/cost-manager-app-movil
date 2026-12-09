@@ -23,6 +23,7 @@ import { useOfflineStore } from "@/store/offline.store";
 import { useAuthStore } from "@/store/auth.store";
 import * as empresasApi from "@/api/empresas.api";
 import * as transactionsApi from "@/api/transactions.api";
+import * as bankingApi from "@/api/banking.api";
 import * as localRepo from "@/database/local.repository";
 
 jest.mock("@/store/offline.store", () => ({
@@ -45,6 +46,11 @@ const mockCreateLocalCompany = localRepo.createLocalCompany as jest.Mock;
 const mockDeleteTransactionApi = transactionsApi.deleteTransaction as jest.Mock;
 const mockRemoveCachedTransaction = localRepo.removeCachedTransaction as jest.Mock;
 const mockDeleteLocalTransaction = localRepo.deleteLocalTransaction as jest.Mock;
+const mockCreateTransactionApi = transactionsApi.createTransaction as jest.Mock;
+const mockCreateLocalTransaction = localRepo.createLocalTransaction as jest.Mock;
+const mockCreateBankAccountApi = bankingApi.createBankAccount as jest.Mock;
+const mockCreateLocalBankAccount = localRepo.createLocalBankAccount as jest.Mock;
+const mockGenerateLocalId = localRepo.generateLocalId as jest.Mock;
 
 // Se captura la instancia de `refreshPendingCount` creada en cada llamada a
 // `mockStores` para poder aseverar que el flujo offline la invoca (es la
@@ -82,6 +88,9 @@ function createWrapper() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Id fijo por defecto: los asserts de "llamado con" no dependen de un valor
+  // aleatorio. Los tests de idempotencia abajo usan sus propios valores.
+  mockGenerateLocalId.mockReturnValue("local_fixed_id");
 });
 
 describe("useOfflineMutations - createCompany", () => {
@@ -99,7 +108,7 @@ describe("useOfflineMutations - createCompany", () => {
       returned = await result.current.createCompany(dto);
     });
 
-    expect(mockCreateEmpresa).toHaveBeenCalledWith(5, dto);
+    expect(mockCreateEmpresa).toHaveBeenCalledWith(5, dto, "local_fixed_id");
     expect(mockSaveCompanies).toHaveBeenCalledWith([remoteResult]);
     expect(mockCreateLocalCompany).not.toHaveBeenCalled();
     expect(returned).toEqual(remoteResult);
@@ -118,7 +127,7 @@ describe("useOfflineMutations - createCompany", () => {
       returned = await result.current.createCompany(dto);
     });
 
-    expect(mockCreateLocalCompany).toHaveBeenCalledWith(5, dto);
+    expect(mockCreateLocalCompany).toHaveBeenCalledWith(5, dto, "local_fixed_id");
     expect(mockSaveCompanies).not.toHaveBeenCalled();
     expect(returned).toEqual(localResult);
   });
@@ -136,7 +145,7 @@ describe("useOfflineMutations - createCompany", () => {
     });
 
     expect(mockCreateEmpresa).not.toHaveBeenCalled();
-    expect(mockCreateLocalCompany).toHaveBeenCalledWith(5, dto);
+    expect(mockCreateLocalCompany).toHaveBeenCalledWith(5, dto, "local_fixed_id");
     expect(returned).toEqual(localResult);
   });
 });
@@ -297,5 +306,46 @@ describe("useOfflineMutations - refresco de empresas tras crear/editar transacci
 
     await result.current.createTransaction({} as never);
     expect(keys()).not.toEqual(expect.arrayContaining([["empresas", 5]]));
+  });
+});
+
+describe("useOfflineMutations - idempotencia al caer a la cola tras un intento online fallido", () => {
+  // Si el intento online se compromete en el servidor (recibe el
+  // Idempotency-Key) y luego el cliente lo marca como fallo encolable
+  // (timeout/5xx), la fila que cae a `pending_operations` debe reusar el
+  // MISMO localId que ya viajó como Idempotency-Key — si generara uno nuevo,
+  // el reintento del sync no detectaría el duplicado ya creado en el server.
+  it("createTransaction: el localId de la cola es el mismo que el Idempotency-Key fallido", async () => {
+    mockStores(true);
+    mockGenerateLocalId.mockReturnValue("local_tx_1");
+    mockCreateTransactionApi.mockRejectedValueOnce(networkError());
+    mockCreateLocalTransaction.mockResolvedValueOnce({ id: -1 });
+
+    const { result } = renderHook(() => useOfflineMutations(), { wrapper: createWrapper() });
+
+    await result.current.createTransaction({} as never);
+
+    const idempotencyKeySent = mockCreateTransactionApi.mock.calls[0][2];
+    const localIdQueued = mockCreateLocalTransaction.mock.calls[0][2];
+    expect(idempotencyKeySent).toBe("local_tx_1");
+    expect(localIdQueued).toBe("local_tx_1");
+    expect(idempotencyKeySent).toBe(localIdQueued);
+  });
+
+  it("createBankAccount: el localId de la cola es el mismo que el Idempotency-Key fallido", async () => {
+    mockStores(true);
+    mockGenerateLocalId.mockReturnValue("local_bank_1");
+    mockCreateBankAccountApi.mockRejectedValueOnce(networkError());
+    mockCreateLocalBankAccount.mockResolvedValueOnce({ id: -1 });
+
+    const { result } = renderHook(() => useOfflineMutations(), { wrapper: createWrapper() });
+
+    await result.current.createBankAccount({} as never);
+
+    const idempotencyKeySent = mockCreateBankAccountApi.mock.calls[0][2];
+    const localIdQueued = mockCreateLocalBankAccount.mock.calls[0][2];
+    expect(idempotencyKeySent).toBe("local_bank_1");
+    expect(localIdQueued).toBe("local_bank_1");
+    expect(idempotencyKeySent).toBe(localIdQueued);
   });
 });
