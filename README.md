@@ -1,6 +1,6 @@
 # Cost Manager Mobile
 
-Aplicación móvil en **Expo / React Native** para consumir la API de [cost-manager](../cost-manager).
+Aplicación móvil en **Expo / React Native** para consumir la API de Cost Manager (repositorio privado, NestJS).
 
 ## Tecnologías
 
