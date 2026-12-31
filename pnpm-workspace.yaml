@@ -3,3 +3,35 @@ allowBuilds:
 
 overrides:
   react-native-svg: 15.15.4
+  # Aviso crítico de cross-spawn 7.0.x, corregido en 7.1.1. Transitiva de herramientas de Expo, React Native y ESLint.
+  cross-spawn: ^7.1.1
+  # Versiones mínimas con avisos de seguridad corregidos, en transitivas de producción.
+  shell-quote: ^1.11.0
+  follow-redirects: ^1.16.2
+  '@xmldom/xmldom@0.8': ^0.8.15
+  '@xmldom/xmldom@0.9': ^0.9.12
+  brace-expansion@1: ^1.1.20
+  brace-expansion@5: ^5.0.11
+  compression: ^1.8.2
+  js-yaml@3: ^3.15.2
+  js-yaml@4: ^4.3.2
+  node-forge: ^1.5.0
+  source-map-js: ^1.2.2
+  minimatch@11: ^11.0.7
+  ws@7: ^7.5.14
+  ws@8: ^8.23.0
+
+# Avisos altos sin arreglo dentro del rango que piden Expo y react-native-svg. Revisar todos el 2027-03-31.
+auditConfig:
+  ignoreGhsas:
+    # decode-uri-component 0.2.2: el arreglo (0.5.1) está fuera del rango ^0.2.2 de query-string 7.
+    # Cadena: expo-router > query-string > decode-uri-component.
+    - GHSA-qr28-fpjm-wq7f
+    # domutils 3.2.2: el arreglo (4.0.3) está fuera del rango ^3.0.1 de css-select 5.
+    # Cadena: react-native-svg > css-select > domutils.
+    - GHSA-42h4-gpjh-8xhf
+    # domutils 3.2.2: mismo rango y misma cadena que el anterior.
+    - GHSA-67qx-9g9r-35qr
+    # zod 3.25.76: el arreglo (4.6.6) está fuera del rango ^3.25.76 de @expo/cli.
+    # Cadena: expo > @expo/cli > zod.
+    - GHSA-mrhx-c7xc-m3w5
